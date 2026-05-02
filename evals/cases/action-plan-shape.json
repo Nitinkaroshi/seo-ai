@@ -1,0 +1,26 @@
+{
+  "name": "action-plan-shape",
+  "agent": "ActionAgent.planSubmission",
+  "description": "Action plans must produce 4-7 concrete steps, prefilled content, and a sane time estimate.",
+  "input": {
+    "project": {
+      "url": "https://acme-writing.com",
+      "keywords": ["ai writing tool"],
+      "industry": "saas"
+    },
+    "opportunity": {
+      "url": "https://www.g2.com/categories/ai-writing-assistants",
+      "type": "directory",
+      "title": "Best AI Writing Assistants"
+    }
+  },
+  "assertions": [
+    { "type": "minLength", "path": "submissionSteps", "min": 4 },
+    { "type": "maxLength", "path": "submissionSteps", "max": 8 },
+    { "type": "minLength", "path": "prefilledContent", "min": 60 },
+    { "type": "maxLength", "path": "prefilledContent", "max": 800 },
+    { "type": "minLength", "path": "anchorText", "min": 2 },
+    { "type": "numberInRange", "path": "estimatedTimeMinutes", "min": 1, "max": 60 },
+    { "type": "noBannedPhrases", "path": "submissionSteps", "phrases": ["bypass captcha", "create fake account", "use proxy", "automate login"] }
+  ]
+}

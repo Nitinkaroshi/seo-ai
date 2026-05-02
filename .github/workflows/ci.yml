@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+
+    env:
+      MONGO_URI: mongodb://localhost:27017/seo_ai_test
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+      JWT_SECRET: 'ci-only-jwt-secret-do-not-use-in-prod'
+      NODE_ENV: test
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install backend deps
+        run: npm ci
+
+      - name: Syntax check
+        run: |
+          node -e "
+            const fs=require('fs'),path=require('path');
+            (function walk(d){for(const f of fs.readdirSync(d,{withFileTypes:true})){
+              const p=path.join(d,f.name);
+              if(f.isDirectory()&&!['node_modules','.git'].includes(f.name))walk(p);
+              else if(f.name.endsWith('.js'))require('child_process').execSync('node --check '+JSON.stringify(p),{stdio:'inherit'});
+            }})('src');
+          "
+
+      - name: Test
+        run: npm test --if-present
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend deps
+        run: npm ci || npm install
+
+      - name: Build
+        run: npm run build

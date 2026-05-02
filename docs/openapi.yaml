@@ -1,0 +1,621 @@
+openapi: 3.1.0
+info:
+  title: SEO-AI API
+  version: 0.1.0
+  summary: AI co-pilot for off-page SEO. Discover, score, and execute backlink opportunities.
+  description: |
+    Production-grade backend for the SEO-AI platform. All `/api/projects/*` routes require
+    JWT authentication. The system is multi-tenant — each user only sees and operates on
+    their own projects. Cross-tenant requests return 404 to avoid existence leaks.
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:4000/api
+    description: Local development
+  - url: https://api.seo-ai.dev/api
+    description: Production (placeholder)
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Billing
+  - name: Projects
+  - name: Pipeline
+  - name: Opportunities
+  - name: Content
+  - name: Outreach
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: VALIDATION_ERROR }
+        message: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              message: { type: string }
+
+    User:
+      type: object
+      properties:
+        _id: { type: string }
+        email: { type: string, format: email }
+        name: { type: string }
+        plan: { type: string, enum: [free, pro, team, enterprise] }
+        createdAt: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        token: { type: string, description: JWT bearer token }
+
+    Project:
+      type: object
+      properties:
+        _id: { type: string }
+        owner: { type: string }
+        name: { type: string }
+        url: { type: string, format: uri }
+        keywords:
+          type: array
+          items: { type: string }
+        industry: { type: string }
+        location: { type: string }
+        preferredProvider: { type: string, enum: [openai, anthropic, gemini] }
+        status: { type: string, enum: [draft, analyzing, ready, archived] }
+        lastAnalyzedAt: { type: string, format: date-time }
+        apiKeys:
+          type: object
+          properties:
+            openai: { type: string, example: '***' }
+            anthropic: { type: string, example: '***' }
+            gemini: { type: string, example: '***' }
+
+    CreateProjectInput:
+      type: object
+      required: [name, url]
+      properties:
+        name: { type: string, maxLength: 200 }
+        url: { type: string, format: uri }
+        keywords:
+          type: array
+          items: { type: string }
+        industry: { type: string }
+        location: { type: string }
+        preferredProvider: { type: string, enum: [openai, anthropic, gemini], default: openai }
+        apiKeys:
+          type: object
+          properties:
+            openai: { type: string }
+            anthropic: { type: string }
+            gemini: { type: string }
+
+    Opportunity:
+      type: object
+      properties:
+        id: { type: string }
+        domain: { type: string }
+        url: { type: string, format: uri }
+        submissionUrl: { type: string, format: uri }
+        type:
+          type: string
+          enum: [directory, guest_post, forum, blog_comment, resource_page, unknown]
+        title: { type: string }
+        description: { type: string }
+        domainAuthority: { type: integer, minimum: 0, maximum: 100 }
+        relevanceScore: { type: integer, minimum: 0, maximum: 100 }
+        spamRisk: { type: integer, minimum: 0, maximum: 100 }
+        priorityScore: { type: integer, minimum: 0, maximum: 100 }
+        status:
+          type: string
+          enum: [discovered, classified, shortlisted, rejected, pending, in_progress, in_outreach, completed, won, lost]
+        completedAt: { type: string, format: date-time, nullable: true }
+        actionPlan:
+          type: object
+          nullable: true
+          properties:
+            submissionSteps:
+              type: array
+              items: { type: string }
+            prefilledContent: { type: string }
+            anchorText: { type: string }
+            estimatedTimeMinutes: { type: integer }
+
+    OpportunityList:
+      type: object
+      properties:
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+        appliedFilters:
+          type: object
+          properties:
+            minDA: { type: integer }
+            maxSpam: { type: integer }
+            minRelevance: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Opportunity' }
+
+    StrategyReport:
+      type: object
+      properties:
+        summary: { type: string }
+        priorityActions:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              why: { type: string }
+              how: { type: string }
+              effort: { type: string, enum: [low, medium, high] }
+              expectedImpact: { type: string, enum: [low, medium, high] }
+        weeks:
+          type: array
+          items:
+            type: object
+            properties:
+              week: { type: integer }
+              focus: { type: string }
+              actions:
+                type: array
+                items: { type: string }
+              deliverables:
+                type: array
+                items: { type: string }
+        kpis:
+          type: array
+          items: { type: string }
+        risks:
+          type: array
+          items: { type: string }
+        expectedImpact:
+          type: object
+          properties:
+            newReferringDomains: { type: string, enum: [low, medium, high] }
+            rankingLift: { type: string }
+            timeToMaterialize: { type: string }
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  ts: { type: integer }
+
+  /auth/signup:
+    post:
+      tags: [Auth]
+      summary: Create a new account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                name: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '409':
+          description: Email already in use
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401':
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user + monthly usage
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+
+  /billing/checkout:
+    post:
+      tags: [Billing]
+      summary: Create a Stripe Checkout session for plan upgrade
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan]
+              properties:
+                plan: { type: string, enum: [pro, team] }
+      responses:
+        '200':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  url: { type: string, format: uri }
+        '503': { description: Stripe not configured }
+
+  /billing/portal:
+    post:
+      tags: [Billing]
+      summary: Create a Stripe Customer Portal session (manage / cancel subscription)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Portal URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+
+  /billing/status:
+    get:
+      tags: [Billing]
+      summary: Current plan + usage + limits
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+
+  /billing/webhook:
+    post:
+      tags: [Billing]
+      summary: Stripe webhook receiver (signature-verified, raw body)
+      description: Internal endpoint. Configured via Stripe dashboard, not called directly by clients.
+      responses:
+        '200': { description: Event received }
+        '400': { description: Signature verification failed }
+
+  /projects:
+    get:
+      tags: [Projects]
+      summary: List own projects
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Project' }
+    post:
+      tags: [Projects]
+      summary: Create a new project
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProjectInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '402':
+          description: Plan limit reached
+        '400':
+          description: Validation error
+
+  /projects/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Projects]
+      summary: Get a project
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+    patch:
+      tags: [Projects]
+      summary: Update project fields
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProjectInput' }
+      responses:
+        '200':
+          description: OK
+    delete:
+      tags: [Projects]
+      summary: Archive a project
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Archived }
+
+  /projects/{id}/analyze:
+    post:
+      tags: [Pipeline]
+      summary: Kick off discovery → scrape → classify pipeline
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '202':
+          description: Job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queued: { type: boolean }
+                  jobId: { type: string }
+                  projectId: { type: string }
+        '402':
+          description: Monthly AI call limit reached
+
+  /projects/{id}/strategy:
+    get:
+      tags: [Pipeline]
+      summary: Generate a 30-day off-page strategy report
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StrategyReport' }
+
+  /projects/{id}/competitors:
+    get:
+      tags: [Pipeline]
+      summary: SERP-derived competitor footprint for a keyword
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: keyword
+          schema: { type: string }
+      responses:
+        '200': { description: OK }
+
+  /projects/{id}/opportunities:
+    get:
+      tags: [Opportunities]
+      summary: List ranked backlink opportunities
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: type
+          schema: { type: string }
+        - in: query
+          name: minScore
+          schema: { type: integer }
+        - in: query
+          name: minDA
+          schema: { type: integer }
+        - in: query
+          name: maxSpam
+          schema: { type: integer }
+        - in: query
+          name: minRelevance
+          schema: { type: integer }
+        - in: query
+          name: applyDefaults
+          schema: { type: boolean }
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: offset
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpportunityList' }
+
+  /projects/{id}/opportunities/{opportunityId}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+      - in: path
+        name: opportunityId
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Opportunities]
+      summary: Detail view (opportunity + generated content)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+    patch:
+      tags: [Opportunities]
+      summary: Update opportunity status
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [shortlisted, rejected, pending, in_progress, in_outreach, completed, won, lost]
+      responses:
+        '200': { description: OK }
+
+  /projects/{id}/opportunities/{opportunityId}/complete:
+    post:
+      tags: [Opportunities]
+      summary: Mark opportunity completed
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: opportunityId
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completedBy: { type: string }
+                notes: { type: string }
+      responses:
+        '200': { description: OK }
+
+  /projects/{id}/generate-content:
+    post:
+      tags: [Content]
+      summary: Generate AI content for an opportunity (queued)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opportunityId, kind]
+              properties:
+                opportunityId: { type: string }
+                kind:
+                  type: string
+                  enum: [outreach_email, directory_description, anchor_texts, action_plan]
+      responses:
+        '202':
+          description: Job queued
+
+  /projects/{id}/outreach:
+    get:
+      tags: [Outreach]
+      summary: List outreach drafts for a project
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: OK }
+
+  /projects/{id}/outreach/{outreachId}:
+    patch:
+      tags: [Outreach]
+      summary: Approve or reject outreach (human-in-the-loop)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: outreachId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [approved, rejected, sent_simulated] }
+                reviewedBy: { type: string }
+                notes: { type: string }
+      responses:
+        '200': { description: OK }
+        '403': { description: Submissions disabled (safety guard) }

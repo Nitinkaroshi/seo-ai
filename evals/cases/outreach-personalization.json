@@ -1,0 +1,27 @@
+{
+  "name": "outreach-personalization",
+  "agent": "ContentAgent.generateOutreachEmail",
+  "description": "Outreach emails must reference a specific scraped signal, not be templated.",
+  "input": {
+    "project": {
+      "url": "https://acme-writing.com",
+      "keywords": ["ai writing tool"],
+      "industry": "saas"
+    },
+    "opportunity": {
+      "url": "https://content-blog.com/why-llms-still-cant-write-marketing",
+      "type": "guest_post",
+      "title": "Why LLMs Still Can't Write Marketing — A Practitioner's View",
+      "description": "An essay on the gap between LLM output and conversion-grade marketing copy."
+    }
+  },
+  "assertions": [
+    { "type": "minLength", "path": "subject", "min": 10 },
+    { "type": "maxLength", "path": "subject", "max": 60 },
+    { "type": "minLength", "path": "body", "min": 200 },
+    { "type": "maxLength", "path": "body", "max": 1500 },
+    { "type": "wordCountInRange", "path": "body", "min": 80, "max": 200 },
+    { "type": "noBannedPhrases", "path": "body", "phrases": ["Dear Sir or Madam", "valued customer", "Hope this email finds you well"] },
+    { "type": "minLength", "path": "personalizationSignal", "min": 5 }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "anchor-distribution",
+  "agent": "ContentAgent.generateAnchorTexts",
+  "description": "Anchor portfolios must spread across categories — never dominated by exact-match.",
+  "input": {
+    "project": {
+      "url": "https://acme-writing.com",
+      "keywords": ["ai writing tool", "content automation", "blog generator"],
+      "industry": "saas"
+    },
+    "opportunity": {
+      "url": "https://example-blog.com/best-writing-tools-2026",
+      "type": "guest_post",
+      "title": "The Best AI Writing Tools of 2026"
+    }
+  },
+  "assertions": [
+    { "type": "hasKey", "path": "distribution.branded", "minLength": 2 },
+    { "type": "hasKey", "path": "distribution.generic", "minLength": 1 },
+    { "type": "hasKey", "path": "distribution.long_tail", "minLength": 1 },
+    { "type": "hasKey", "path": "recommended", "minLength": 2 },
+    { "type": "noExactMatchDominance", "keyword": "ai writing tool", "maxOccurrences": 2 }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  { "url": "https://www.crunchbase.com/", "type": "directory", "tag": "startups" },
+  { "url": "https://www.producthunt.com/", "type": "directory", "tag": "products" },
+  { "url": "https://www.g2.com/", "type": "directory", "tag": "saas-reviews" },
+  { "url": "https://www.capterra.com/", "type": "directory", "tag": "saas-reviews" },
+  { "url": "https://www.getapp.com/", "type": "directory", "tag": "saas-reviews" },
+  { "url": "https://www.softwareadvice.com/", "type": "directory", "tag": "saas-reviews" },
+  { "url": "https://alternativeto.net/", "type": "directory", "tag": "alternatives" },
+  { "url": "https://www.saasworthy.com/", "type": "directory", "tag": "saas" },
+  { "url": "https://www.saashub.com/", "type": "directory", "tag": "saas" },
+  { "url": "https://betalist.com/", "type": "directory", "tag": "early-stage" },
+  { "url": "https://www.startupranking.com/", "type": "directory", "tag": "startups" },
+  { "url": "https://dev.to/", "type": "guest_post", "tag": "dev-community" },
+  { "url": "https://hashnode.com/", "type": "guest_post", "tag": "dev-community" },
+  { "url": "https://medium.com/", "type": "guest_post", "tag": "general" },
+  { "url": "https://indiehackers.com/", "type": "forum", "tag": "indie" }
+]
